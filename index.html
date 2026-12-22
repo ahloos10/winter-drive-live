@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Winter drive to Lincoln</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="description" content="Best times to drive from Ankeny to Lincoln this winter, with live forecasts and DOT road photos.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.iowadot.gov https://*.nebraska.gov https://*.carsprogram.org; connect-src https://api.weather.gov https://services.arcgis.com https://netg.carsprogram.org https://mesonet.agron.iastate.edu; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#003f87">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23003f87'/%3E%3Cpath d='M12 27l3-22h2l3 22z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&display=swap"><link rel="stylesheet" href="style.css"></head>
+<body><div id="old" hidden><span id="oldmsg"></span><button class="refresh">Refresh forecast and photos</button></div>
+<header><p class="small">Ankeny to Lincoln, about 198 miles by I-35, I-80 and US 77. <span id="updated"></span></p>
+<h1 id="title">Checking the road</h1><p id="lead">Loading live forecasts and road reports. This takes a few seconds.</p>
+<div class="bar1"><button class="refresh">Refresh forecast and photos</button><span id="status" role="status"></span></div><div class="picks" id="picks"></div></header>
+<noscript>This page needs JavaScript to load live forecasts and photos.</noscript>
+<main id="page" hidden>
+<section id="leave"><h2>When to leave</h2><p class="dim">Tap an hour or drag the slider to see that trip. Each hour takes the rating of the worst place you would drive through, at the time you would be there. All times Central.</p>
+<div id="strip"></div><div class="day"><span></span><div class="ax"><span>12 AM</span><span>6 AM</span><span>Noon</span><span>6 PM</span><span>12 AM</span></div></div>
+<div class="ctl"><button class="btn" id="back" aria-label="One hour earlier">&#8722;</button><input type="range" id="dep" min="0" max="71" value="0" aria-label="Departure time"><button class="btn" id="fwd" aria-label="One hour later">+</button></div>
+<div class="now" aria-live="polite"><b id="dtag" class="tag"></b><strong id="dtitle"></strong><span id="dwhy"></span></div>
+<h3 style="margin-top:22px">Stop by stop</h3><p class="dim small">Forecast for when you would be there. Photos show the road now; tap one to enlarge it.</p><ul id="stops"></ul>
+<details><summary>All departure times as a list</summary><ul id="blocks"></ul></details></section>
+<section id="fc"><h2>Forecast along the route</h2><label for="place" class="dim">Place </label><select id="place"></select>
+<div class="chips" id="metric"><button data-m="temp" aria-pressed="true">Temperature</button><button data-m="gust" aria-pressed="false">Wind gusts</button><button data-m="snow" aria-pressed="false">Snow per hour</button><button data-m="vis" aria-pressed="false">Visibility</button></div>
+<p id="read" style="font-size:19px;font-weight:700;margin-top:14px"></p><div><svg id="chart" role="img"></svg></div><p class="dim small">Touch or hover a bar to read that hour. Gaps mean the forecast gives no value. Snow is averaged over 6-hour forecast periods.</p>
+<details><summary>Forecast table for this place</summary><div class="scroll"><table><thead><tr><th>Time</th><th>Temp</th><th>Gusts</th><th>Snow/hr</th><th>Visibility</th></tr></thead><tbody id="ftable"></tbody></table></div></details></section>
+<section class="soft"><h2>The road right now</h2><p class="dim">Photos in driving order from Ankeny to Lincoln. Tap one to enlarge it, then swipe or use the buttons to move along the route. Many Iowa photos have the time printed on them; check it, because a camera can freeze.</p>
+<div class="chips" id="filter"><button data-f="all" aria-pressed="true">All</button><button data-f="ia" aria-pressed="false">Iowa DOT</button><button data-f="ne" aria-pressed="false">Nebraska DOT</button><button data-f="plow" aria-pressed="false">Snowplows</button></div><p class="dim small" id="count" aria-live="polite" style="margin-top:8px">Loading photos.</p>
+<div class="ph" id="photos"></div><div id="plowbox" hidden><h3 style="margin-top:26px">From Iowa snowplows</h3><div class="ph" id="plows"></div></div></section>
+<section><h2>Crashes and closures</h2><ul id="incidents"></ul></section>
+<section class="soft"><h2>Weather alerts</h2><div id="alerts"></div></section>
+<section><h2>Conditions by place</h2><table class="stack"><thead><tr><th>Place</th><th>Road now</th><th>Pavement now</th><th>Snow, next 24 hr</th><th>Top gust</th><th>Lowest visibility</th><th>Lowest wind chill</th></tr></thead><tbody id="places"></tbody></table></section>
+<section class="soft"><h2>What changed</h2><p class="dim small">Since the last refresh on this device.</p><ul id="changes"></ul></section>
+</main>
+<section><h2>Before you go</h2><p>Check <a href="https://511ia.org">Iowa 511</a> and <a href="https://511.nebraska.gov">Nebraska 511</a> for live closures. In an emergency call 911.</p>
+<p style="margin-top:10px">Pack a charged phone and car charger, blankets, warm coats, gloves and boots, scraper, shovel, sand or kitty litter, jumper cables, flashlight, water and snacks. Leave with a full tank.</p></section>
+<footer class="small dim"><p><span id="sources"></span> Sources: National Weather Service, Iowa DOT, Nebraska DOT, Iowa Environmental Mesonet. Ratings are planning rules of thumb, not official safety advice.</p></footer>
+<dialog id="viewer" aria-label="Road photo"><div class="vbar"><span id="vnum"></span><button id="vclose">Close</button></div><img id="vimg" alt="" draggable="false"><p id="vcap"></p><div class="vbar"><button id="vprev">Previous</button><button id="vnext">Next</button></div></dialog>
+<script type="module" src="app.js"></script></body></html>
