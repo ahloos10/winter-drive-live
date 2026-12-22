@@ -94,6 +94,7 @@ const timeAgo = (t, photo) => { const n = el('time', '', when(t)); n.dataset.t =
 function figure(p) {
   const [a, b] = caption(p), btn = el('button', '', p.im), f = el('figure', '', btn, el('figcaption', '', el('b', '', a), el('br'), b, el('br'), stamp(p)));
   p.im.alt = `Road camera: ${p.label}`;
+  f.dataset.cap = `${p.group === 'plow' ? 'Plow, ' : ''}${C.nearTown(p.mile)}, mile ${p.mile.toFixed(0)}`; // short label on the TV page
   btn.setAttribute('aria-label', `Enlarge photo, ${p.label}`);
   btn.onclick = () => openPhoto(p);
   p.node = f;
@@ -138,7 +139,7 @@ function draw() {
 
   const cards = [...picks].sort((a, b) => a.first.start - b.first.start).map((p, i) => {
     const b = el('button', 'link', 'Show this trip');
-    b.onclick = () => { trip = D.trips.indexOf(p.best); picked = true; drawTrip(); $('leave').scrollIntoView({ block: 'start' }); };
+    b.onclick = () => { trip = D.trips.indexOf(p.best); picked = true; drawTrip(); $('leave')?.scrollIntoView({ block: 'start' }); };
     return el('div', '', el('span', 'small', picks.length < 2 ? 'Best window to leave' : i ? 'Later window' : 'Next window to leave'),
       el('strong', '', range(p.first.start, p.last.start)), tag(p.best.rating),
       el('p', 'small', `${cap(reasons(p.best))}. Leave ${when(p.best.start)}, arrive about ${time(p.best.arrive)}.`), b);
@@ -236,28 +237,28 @@ $('fwd').onclick = () => go(trip + 1);
 // ---------- forecast chart: one measure at a time ----------
 const M = { temp: ['Temperature', '°F', 0, 10], gust: ['Wind gusts', ' mph', 0, 40], snow: ['Snow per hour', ' in', 2, .2], vis: ['Visibility', ' mi', 1, 10] }, N = 76;
 const sv = (t, a, text) => { const n = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; return n; };
-let pick = null;
+let pick = null, left = 34;
 function drawChart() {
-  if (!D) return;
+  if (!D || !$('chart').clientWidth) return;
   const [name, unit, dp, floor] = M[metric], f = D.fcs[place], at = (k, i) => f?.[k].get(D.t0 + i), v = Array.from({ length: N }, (_, i) => at(metric, i));
-  const svg = $('chart'), W = svg.clientWidth || 340, Ht = 210, L = 34, B = 26, T = 22, nums = v.filter(x => x != null);
+  const svg = $('chart'), z = parseFloat(getComputedStyle(svg).fontSize) / 13, W = svg.clientWidth, Ht = svg.clientHeight, L = left = 34 * z, B = 26 * z, T = 22 * z, nums = v.filter(x => x != null);
   const hi = Math.max(floor, ...nums), lo = Math.min(0, ...nums), bw = (W - L) / N, y = x => T + (hi - x) / (hi - lo) * (Ht - T - B);
   const arrive = Math.floor(D.trips[trip].stops[place].t / H) - D.t0, cur = pick ?? Math.min(arrive, N - 1), out = [];
   svg.setAttribute('viewBox', `0 0 ${W} ${Ht}`);
-  for (const g of [lo, (hi + lo) / 2, hi]) out.push(sv('line', { x1: L, x2: W, y1: y(g), y2: y(g), class: 'grid' }), sv('text', { x: L - 5, y: y(g) + 4, 'text-anchor': 'end' }, g.toFixed(metric === 'snow' ? 1 : 0)));
+  for (const g of [lo, (hi + lo) / 2, hi]) out.push(sv('line', { x1: L, x2: W, y1: y(g), y2: y(g), class: 'grid' }), sv('text', { x: L - 5 * z, y: y(g) + 4 * z, 'text-anchor': 'end' }, g.toFixed(metric === 'snow' ? 1 : 0)));
   v.forEach((x, i) => {
     const t = (D.t0 + i) * H, px = L + i * bw;
     if (x != null) out.push(sv('rect', { x: px + .5, width: Math.max(1, bw - 1), y: Math.min(y(x), y(0)), height: Math.max(1, Math.abs(y(x) - y(0))), class: i === cur ? 'bar on' : 'bar' }));
-    if (+fmt(t, { hour: 'numeric', hourCycle: 'h23' }) === 0) out.push(sv('line', { x1: px, x2: px, y1: T, y2: Ht - B + 4, class: 'grid' }), sv('text', { x: px + 4, y: Ht - 8 }, fmt(t, { weekday: 'short' })));
+    if (+fmt(t, { hour: 'numeric', hourCycle: 'h23' }) === 0) out.push(sv('line', { x1: px, x2: px, y1: T, y2: Ht - B + 4, class: 'grid' }), sv('text', { x: px + 4 * z, y: Ht - 8 * z }, fmt(t, { weekday: 'short' })));
   });
-  if (arrive < N) { const x = L + (arrive + .5) * bw, end = x > W - 100; out.push(sv('line', { x1: x, x2: x, y1: 14, y2: Ht - B, class: 'you' }), sv('text', { x: x + (end ? -4 : 4), y: 13, 'text-anchor': end ? 'end' : 'start', class: 'youl' }, 'You pass here')); }
+  if (arrive < N) { const x = L + (arrive + .5) * bw, end = x > W - 100 * z; out.push(sv('line', { x1: x, x2: x, y1: 14 * z, y2: Ht - B, class: 'you' }), sv('text', { x: x + (end ? -4 : 4) * z, y: 13 * z, 'text-anchor': end ? 'end' : 'start', class: 'youl' }, 'You pass here')); }
   svg.replaceChildren(...out);
   svg.setAttribute('aria-label', `${name} by hour at ${PLACES[place][0]}`);
   $('read').textContent = `${PLACES[place][0]}, ${when((D.t0 + cur) * H)}: ${val(v[cur], unit, dp)}`;
   $('ftable').replaceChildren(...Array.from({ length: Math.ceil(N / 3) }, (_, j) => j * 3).map(i => el('tr', '',
     ...[when((D.t0 + i) * H), val(at('temp', i), '°F'), val(at('gust', i), ' mph'), val(at('snow', i), ' in', 2), val(at('vis', i), ' mi', 1)].map(c => el('td', '', c)))));
 }
-const scrub = e => { const r = $('chart').getBoundingClientRect(); pick = Math.max(0, Math.min(N - 1, Math.floor((e.clientX - r.left - 34) / (r.width - 34) * N))); drawChart(); };
+const scrub = e => { const r = $('chart').getBoundingClientRect(); pick = Math.max(0, Math.min(N - 1, Math.floor((e.clientX - r.left - left) / (r.width - left) * N))); drawChart(); };
 $('chart').onpointermove = $('chart').onpointerdown = scrub;
 $('chart').onpointerleave = () => { pick = null; drawChart(); };
 $('place').append(...PLACES.map((p, i) => { const o = el('option', '', p[0]); o.value = i; return o; }));

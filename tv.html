@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Winter drive, TV screen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="description" content="Winter drive from Ankeny to Lincoln on one TV screen, with every DOT road photo at once.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.iowadot.gov https://*.nebraska.gov https://*.carsprogram.org; connect-src https://api.weather.gov https://services.arcgis.com https://netg.carsprogram.org https://mesonet.agron.iastate.edu; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0a1420">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&display=swap"><link rel="stylesheet" href="tv.css"></head>
+<body>
+<header><div class="lead"><h1 id="title">Checking the road</h1><p id="lead">Loading live forecasts and road reports.</p></div>
+<div class="picks" id="picks"></div>
+<div class="side"><button class="refresh">Refresh forecast and photos</button><p id="updated"></p><p id="status" role="status"></p></div></header>
+<main id="page" hidden>
+<div class="hours"><button id="back" aria-label="One hour earlier">&#8722;</button><div id="strip"></div><button id="fwd" aria-label="One hour later">+</button></div>
+<div class="bar"><p class="trip" aria-live="polite"><b id="dtag" class="tag"></b> <strong id="dtitle"></strong> <span id="dwhy"></span></p>
+<nav id="tabs"><button data-v="wall" aria-pressed="true">Photos</button><button data-v="trip" aria-pressed="false">Trip</button><button data-v="fc" aria-pressed="false">Forecast</button><button data-v="roads" aria-pressed="false">Roads</button><button data-v="news" aria-pressed="false">Alerts</button></nav></div>
+<section id="wall"><div id="photos"></div><div id="plowbox" hidden><div id="plows"></div></div></section>
+<section id="trip" hidden><ul id="stops"></ul></section>
+<section id="fc" hidden><div class="tools"><select id="place" aria-label="Place"></select><div id="metric"><button data-m="temp" aria-pressed="true">Temperature</button><button data-m="gust" aria-pressed="false">Wind gusts</button><button data-m="snow" aria-pressed="false">Snow per hour</button><button data-m="vis" aria-pressed="false">Visibility</button></div><p id="read"></p></div><div class="plot"><svg id="chart" role="img"></svg></div></section>
+<section id="roads" hidden><table><thead><tr><th>Place</th><th>Road now</th><th>Pavement now</th><th>Snow, 24 hr</th><th>Top gust</th><th>Lowest visibility</th><th>Lowest wind chill</th></tr></thead><tbody id="places"></tbody></table></section>
+<section id="news" hidden><div><h2>Weather alerts</h2><div id="alerts"></div><h2>What changed</h2><ul id="changes"></ul></div><div><h2>Crashes and closures</h2><ul id="incidents"></ul></div></section>
+<footer><div id="filter"><button data-f="all" aria-pressed="true">All</button><button data-f="ia" aria-pressed="false">Iowa</button><button data-f="ne" aria-pressed="false">Nebraska</button><button data-f="plow" aria-pressed="false">Snowplows</button><button id="play">Slideshow</button></div><p id="count"></p><p class="fine">Updates every 10 minutes. Ratings are rules of thumb, so check 511 before leaving.</p></footer>
+</main>
+<div hidden><input type="range" id="dep" min="0" max="71" value="0"><ul id="blocks"></ul><table><tbody id="ftable"></tbody></table><p id="sources"></p></div>
+<div id="old" hidden><span id="oldmsg"></span><button class="refresh">Refresh forecast and photos</button></div>
+<dialog id="viewer" aria-label="Road photo"><img id="vimg" alt="" draggable="false"><div class="vbar"><p id="vcap"></p><span id="vnum"></span><button id="vprev">Previous</button><button id="vplay">Play</button><button id="vnext">Next</button><button id="vclose">Close</button></div></dialog>
+<script type="module" src="app.js"></script><script type="module" src="tv.js"></script></body></html>
