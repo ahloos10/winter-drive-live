@@ -94,9 +94,15 @@ export function addPast(fc, obs, now) {
   fc.pastUnknown = gaps > 6 ? h : null;
   return fc;
 }
-async function arc(service, geometry) {
-  const q = new URLSearchParams({ geometry: '-96.95,40.7,-93.5,41.85', geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, where: '1=1', outFields: '*', f: 'json', returnGeometry: !!geometry });
-  return (await getJSON(`https://services.arcgis.com/8lRhdTsQyJpO52F1/arcgis/rest/services/${service}/FeatureServer/0/query?${q}`)).features;
+async function arc(service, geometry, extra = {}) {
+  const q = new URLSearchParams({ geometry: '-96.95,40.7,-93.5,41.85', geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, where: '1=1', outFields: '*', f: 'json', returnGeometry: !!geometry, ...extra }), out = [];
+  for (let page = 0; page < 5; page++) { // long lists come in pages
+    q.set('resultOffset', out.length);
+    const d = await getJSON(`https://services.arcgis.com/8lRhdTsQyJpO52F1/arcgis/rest/services/${service}/FeatureServer/0/query?${q}`);
+    out.push(...d.features);
+    if (!d.exceededTransferLimit || !d.features.length) break;
+  }
+  return out;
 }
 const byMile = (a, b) => a.mile - b.mile;
 export async function roads() {
@@ -137,12 +143,14 @@ export async function incidents(now) {
 
 // ---------- photos ----------
 const https = u => String(u).replace(/^http:/, 'https:');
+// Every DOT road camera on the route, plus ones on crossing highways right beside it. Rest area, truck parking and weigh station views show parking lots, so they stay out.
+const BESIDE = .3;
 export async function camerasIA() {
   const out = [];
   for (const { attributes: a } of await arc('Traffic_Cameras_View')) {
-    if (!/^I-(80|35)/.test(a.Route || '') || /parking|rest area/i.test(a.Desc_ || '') || !a.ImageURL) continue;
+    if (/parking|rest area|weigh station/i.test(`${a.Type} ${a.Desc_}`) || !a.ImageURL) continue;
     const [mile, off] = locate(a.latitude, a.longitude);
-    if (off >= 1.2) continue;
+    if (off >= (/^I-(80|35)/.test(a.Route || '') ? 1.2 : BESIDE)) continue;
     let label = (a.Desc_ || 'Camera').replace(/^(DM|CB|WWD|RWIS) - |-Q$/g, '').replace('@ MM', 'mile');
     if (a.Type === 'RWIS') label += ', ' + (a.ImageName || '').split(': ').pop();
     out.push({ mile, label, url: https(a.ImageURL), src: 'Iowa DOT', group: 'ia', taken: null });
@@ -154,30 +162,23 @@ export async function camerasNE() {
   for (const c of await getJSON('https://netg.carsprogram.org/cameras_v1/api/cameras')) {
     const loc = c.location, route = loc.routeId || '', [mile, off] = locate(loc.latitude, loc.longitude);
     // LINE is simplified and cuts corners on I-80, so allow more room there.
-    if (off > (route === 'I-80' ? 3 : 1) || !/^(I-80|US 77)/.test(route) || c.name.includes('Trailer')) continue;
+    if (off > (route === 'I-80' ? 3 : /^US 77/.test(route) ? 1 : BESIDE) || c.name.includes('Trailer')) continue;
     for (const v of c.views) if (v.type === 'STILL_IMAGE' && v.imageTimestamp && /jpg$/i.test(v.url))
       out.push({ mile, label: `${route} ${c.name.replace(/^(I ?-?80|Hwy 77) /, '')}`, url: https(v.url), src: 'Nebraska DOT', group: 'ne', taken: v.imageTimestamp });
   }
   return out;
 }
+/** The newest photo from every Iowa plow on, or within a mile of, the route in the last two hours. */
 export async function plows(now) {
-  const all = (await arc('AVL_Images_Past_1HR_View')).map(({ attributes: a }) => {
-    const [mile, off] = locate(a.PHOTO_LATITUDE, a.PHOTO_LONGITUDE);
-    return { mile, off, route: a.ROUTE_NAME || '', label: `Snowplow on ${a.ROUTE_NAME}`, url: https(a.SECURE_PHOTO_URL), src: 'Iowa DOT plow', group: 'plow', taken: a.PHOTO_FILEDATE };
-  }).filter(p => /^I[- ]?(80|35)\b/.test(p.route) && p.off < 1 && p.taken && now - p.taken < 2 * H).sort((a, b) => b.taken - a.taken);
-  const out = [];
-  for (const p of all) if (out.length < 4 && out.every(q => Math.abs(q.mile - p.mile) >= 8)) out.push(p);
-  return out;
+  const where = ['I 80', 'I 35', 'US ', 'IA '].map(r => `ROUTE_NAME LIKE '%${r}%'`).join(' OR '), seen = new Set();
+  return (await arc('AVL_Images_Past_1HR_View', false, { where, orderByFields: 'PHOTO_FILEDATE DESC' })).map(({ attributes: a }) => {
+    const [mile, off] = locate(a.PHOTO_LATITUDE, a.PHOTO_LONGITUDE), url = https(a.SECURE_PHOTO_URL);
+    return { mile, off, truck: url.split('/').pop().split('-')[0], label: `Snowplow on ${a.ROUTE_NAME}`, url, src: 'Iowa DOT plow', group: 'plow', taken: a.PHOTO_FILEDATE };
+  }).filter(p => p.off < 1 && p.taken && now - p.taken < 2 * H).sort((a, b) => b.taken - a.taken)
+    .filter(p => !seen.has(p.truck) && seen.add(p.truck)).sort(byMile);
 }
-/** Split the route into stretches of about 6 miles, each with its cameras: fresh ones first, then nearest the middle. */
-export function photoSlots(cams, now) {
-  const n = Math.round(LENGTH / PHOTO_EVERY), step = LENGTH / n, late = c => c.taken && now - c.taken > H / 2 ? 1 : 0;
-  return Array.from({ length: n }, (_, i) => {
-    const mid = (i + .5) * step;
-    return { from: i * step, to: (i + 1) * step, cams: cams.filter(c => c.mile >= i * step && (c.mile < (i + 1) * step || i === n - 1))
-      .sort((a, b) => late(a) - late(b) || Math.abs(a.mile - mid) - Math.abs(b.mile - mid)).slice(0, 8) };
-  });
-}
+/** Which 6-mile stretch of the route a photo belongs to. The TV shows one photo per stretch at a time. */
+export const stretch = mile => Math.min(Math.round(LENGTH / PHOTO_EVERY) - 1, Math.floor(mile / LENGTH * Math.round(LENGTH / PHOTO_EVERY)));
 
 // ---------- ratings ----------
 const clockFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });

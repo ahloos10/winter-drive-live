@@ -15,6 +15,7 @@ const reasons = x => x.why.slice(0, 3).join('; ') || 'no hazards in the data';
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
 let D = null, trip = 0, place = 0, metric = 'temp', filter = 'all', photos = [], round = 0, picked = false;
+const feeds = {}, bad = new Map(); // last good camera lists, and cameras that did not answer
 
 // ---------- refresh ----------
 async function refresh() {
@@ -43,7 +44,7 @@ async function refresh() {
       draw();
     }
     const [ia, ne, plow] = await cams;
-    if (ia || ne || plow || !photos.length) await loadPhotos([...(ia || []), ...(ne || [])], plow || [], now, say);
+    if (ia || ne || plow) showPhotos(Object.assign(feeds, ia && { ia }, ne && { ne }, plow && { plow }), now);
     if (fcs.some(f => f)) say('');
     $('sources').textContent = (failed.length ? `Not loaded: ${failed.join('; ')}.` : `All ${total} data requests loaded.`);
   } catch (e) {
@@ -56,45 +57,35 @@ async function refresh() {
 }
 
 // ---------- photos ----------
-const loadImage = url => new Promise((ok, bad) => {
-  const im = new Image(), timer = setTimeout(() => { im.src = ''; bad(new Error('timeout')); }, 15000);
-  im.onload = () => { clearTimeout(timer); im.naturalWidth > 50 ? ok(im) : bad(new Error('empty')); };
-  im.onerror = () => { clearTimeout(timer); bad(new Error('missing')); };
-  im.src = url;
-});
-/** First camera in the list that really returns a picture. The added number stops the phone reusing an old copy. */
-async function firstWorking(cams, now) {
-  for (const c of cams) {
-    try { return { ...c, im: await loadImage(c.group === 'plow' ? c.url : `${c.url}?t=${now}`), loaded: Date.now() }; } catch { /* try the next one */ }
-  }
-  return null;
-}
-async function loadPhotos(cams, plowList, now, say) {
-  const slots = [...C.photoSlots(cams, now), ...plowList.map(p => ({ cams: [p], plow: true }))], out = Array(slots.length).fill(null);
-  let next = 0, done = 0;
-  await Promise.all(Array.from({ length: 8 }, async () => {
-    while (next < slots.length) {
-      const i = next++;
-      out[i] = await firstWorking(slots[i].cams, now);
-      say(`Loading road photos, ${++done} of ${slots.length}`);
-    }
-  }));
-  if (out.every(p => !p) && photos.length) return;
-  photos = out.filter(Boolean);
-  const nodes = plow => slots.map((s, i) => !!s.plow !== plow ? null : out[i] ? figure(out[i]) : s.plow ? null :
-    el('div', 'gap', el('b', '', 'No working camera'), el('span', 'small', `Miles ${s.from.toFixed(0)} to ${s.to.toFixed(0)}`))).filter(Boolean);
-  $('photos').replaceChildren(...nodes(false));
-  $('plows').replaceChildren(...nodes(true));
+/** Lists every camera. Pictures download only as they come near the screen. */
+function showPhotos({ ia = [], ne = [], plow = [] }, now) {
+  // The added number stops the phone reusing an old copy. A camera that failed gets another try after an hour.
+  const fresh = list => list.filter(c => !(now - bad.get(c.url) < H)).map(c => ({ ...c, src2: c.group === 'plow' ? c.url : `${c.url}?t=${now}`, loaded: now }));
+  const road = fresh([...ia, ...ne]).sort((a, b) => a.mile - b.mile), trucks = fresh(plow);
+  photos = [...road, ...trucks];
+  $('photos').replaceChildren(...road.map(figure));
+  $('plows').replaceChildren(...trucks.map(figure));
   applyFilter();
   if (D) drawTrip();
+}
+/** Take a camera off the page when it does not return a picture. */
+function drop(p) {
+  if (!navigator.onLine || !photos.includes(p)) return;
+  bad.set(p.url, Date.now());
+  photos = photos.filter(x => x !== p);
+  p.node.remove();
+  applyFilter();
 }
 const caption = p => [p.label, `Mile ${p.mile.toFixed(0)}, near ${C.nearTown(p.mile)}. ${p.src}`];
 const stamp = p => p.taken ? timeAgo(p.taken, true) : el('span', '', `Loaded ${when(p.loaded)}`);
 const timeAgo = (t, photo) => { const n = el('time', '', when(t)); n.dataset.t = t; if (photo) n.dataset.photo = 1; return n; };
 function figure(p) {
+  p.im = el('img');
+  p.im.loading = 'lazy'; p.im.decoding = 'async'; p.im.onerror = () => drop(p); p.im.src = p.src2;
   const [a, b] = caption(p), btn = el('button', '', p.im), f = el('figure', '', btn, el('figcaption', '', el('b', '', a), el('br'), b, el('br'), stamp(p)));
   p.im.alt = `Road camera: ${p.label}`;
   f.dataset.cap = `${p.group === 'plow' ? 'Plow, ' : ''}${C.nearTown(p.mile)}, mile ${p.mile.toFixed(0)}`; // short label on the TV page
+  f.dataset.stretch = C.stretch(p.mile);
   btn.setAttribute('aria-label', `Enlarge photo, ${p.label}`);
   btn.onclick = () => openPhoto(p);
   p.node = f;
@@ -103,7 +94,6 @@ function figure(p) {
 function applyFilter() {
   let n = 0;
   for (const p of photos) { p.node.hidden = filter !== 'all' && p.group !== filter; n += !p.node.hidden; }
-  document.querySelectorAll('.gap').forEach(g => g.hidden = filter !== 'all');
   $('plowbox').hidden = !photos.some(p => p.group === 'plow' && !p.node.hidden);
   $('count').textContent = n ? `${n} photos` : 'No photos from this source right now.';
   document.querySelectorAll('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
@@ -121,6 +111,7 @@ const show = i => {
   $('vnum').textContent = `${at + 1} of ${shown.length}`;
   ages();
 };
+$('vimg').onerror = () => { const p = shown[at]; if (!navigator.onLine || shown.length < 2) return; drop(p); shown = shown.filter(x => x !== p); show(at); };
 const openPhoto = p => { shown = photos.filter(x => !x.node.hidden); if (!shown.includes(p)) shown = photos; show(shown.indexOf(p)); if (!dlg.open) dlg.showModal(); };
 $('vprev').onclick = () => show(at - 1);
 $('vnext').onclick = () => show(at + 1);
@@ -215,9 +206,12 @@ function drawTrip() {
   $('dwhy').textContent = t.why.length ? `Worst near ${PLACES[t.worst][0]}: ${t.why.join('; ')}` : 'No hazards in the data.';
   $('stops').replaceChildren(...t.stops.map((s, i) => {
     const name = PLACES[i][0], f = D.fcs[i], g = k => f?.[k].get(Math.floor(s.t / H)), li = el('li', 'stop');
-    const p = road.length ? road.reduce((a, b) => Math.abs(b.mile - MILES[i]) < Math.abs(a.mile - MILES[i]) ? b : a) : null;
+    // Nearest recent photo; if that camera does not answer, the next nearest.
+    const old = p => p.taken && D.now - p.taken > H / 2 ? 1 : 0, near = [...road].sort((a, b) => old(a) - old(b) || Math.abs(a.mile - MILES[i]) - Math.abs(b.mile - MILES[i])).slice(0, 12);
+    let p = near.shift();
     if (p) {
       const im = el('img'), b = el('button', 'thumb', im);
+      im.onerror = () => { if (near.length && navigator.onLine) { p = near.shift(); im.src = p.im.src; } };
       im.src = p.im.src; im.alt = ''; b.setAttribute('aria-label', `Current road photo near ${name}`); b.onclick = () => openPhoto(p); li.append(b);
     } else li.append(el('span'));
     const more = el('button', 'link', 'See 72-hour forecast');

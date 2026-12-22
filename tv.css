@@ -20,10 +20,11 @@ main{flex:1;display:flex;flex-direction:column;gap:.6rem}
 #strip button[aria-pressed=true]{outline:.25rem solid #fff;z-index:2;position:relative}#strip button:focus-visible,#strip button:hover{outline:.25rem solid var(--focus);position:relative;z-index:3}
 .bar{display:flex;gap:1.5rem;align-items:center;flex:none}.trip{flex:1;font-size:1.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dwhy{color:var(--dim)}#tabs,#metric,#filter{display:flex;gap:.5rem}
 main>section{flex:1}
-#wall{display:grid;gap:.35rem;justify-content:center}#photos,#plowbox,#plows{display:contents}.gap,.extra{display:none}
+#wall{display:grid;gap:.35rem;justify-content:center}#photos,#plowbox,#plows{display:contents}.extra{display:none}
 figure{margin:0;position:relative}figure button{display:block;width:100%;height:100%;padding:0;border:0;border-radius:.25rem;overflow:hidden}figure img{width:100%;height:100%;object-fit:cover;display:block}figcaption{display:none}
 figure::after{box-sizing:border-box;content:attr(data-cap);position:absolute;left:0;bottom:0;max-width:100%;padding:.12rem .5rem;font-size:1.02rem;font-weight:700;background:rgba(5,12,20,.82);border-radius:0 .25rem 0 .25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:4}
-figure:has(time.stale)::after{background:#a31224;content:attr(data-cap) " (old)"}
+figure:has(time.stale)::after{background:#a31224;content:"Old: " attr(data-cap)}
+figure[data-n]:not([data-n=""])::before{content:attr(data-n);position:absolute;right:0;top:0;padding:.05rem .4rem;font-size:.9rem;font-weight:700;background:rgba(5,12,20,.75);border-radius:0 .25rem 0 .25rem;pointer-events:none;z-index:4}
 #stops{height:100%;display:grid;grid-template:repeat(3,1fr)/repeat(4,1fr);gap:.6rem}.stop{background:var(--panel);border-radius:.5rem;padding:.7rem;display:grid;grid-template-columns:9.5rem 1fr;gap:.8rem;overflow:hidden}
 .thumb{padding:0;border:0;overflow:hidden;height:100%}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.row{display:flex;flex-wrap:wrap;gap:.1rem .6rem;align-items:center;margin-bottom:.3rem;font-size:1.3rem}.stop .small{font-size:1.1rem}.stop .dim{color:var(--dim)}.stop .link{display:none}
 #fc{display:flex;flex-direction:column;gap:.8rem}.tools{display:flex;gap:1.2rem;align-items:center}#read{font-size:1.6rem;font-weight:700}.plot{flex:1}
